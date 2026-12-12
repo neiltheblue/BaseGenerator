@@ -1,10 +1,10 @@
 bl_info = {
     "name": "Figure Base Generator",
     "author": "AI Assistant",
-    "version": (2, 7),
+    "version": (2, 8),
     "blender": (3, 0, 0),
     "location": "View3D > Sidebar (N) > Base Gen",
-    "description": "Generates round or square miniature bases (25mm default width, 3mm default height) with fast direct grid generation up to 400x400 (level 10), live grid/vertex readout, height-matched 90-degree rounded edges or angled chamfers, smoothing, heightmap displacement with UV offset/rotation, dependency-free one-click binary STL export, working progress indicator, Clear & Create action, scene clearing, and reset defaults",
+    "description": "Generates round or square miniature bases (25mm default width, 3mm default height) with fast direct grid generation up to 400x400 (level 10), live grid/vertex readout, height-matched 90-degree rounded edges or angled chamfers, smoothing, heightmap displacement with UV offset/rotation, dependency-free one-click binary STL export with custom filename suffix, working progress indicator, Clear & Create action, scene clearing, and reset defaults",
     "category": "Add Mesh",
 }
 
@@ -201,6 +201,12 @@ class BaseGenProperties(PropertyGroup):
         description="Folder where one-click STL files will be saved (defaults to Desktop or blend file folder)",
         default="",
         subtype='DIR_PATH',
+    )
+
+    stl_export_suffix: StringProperty(
+        name="Filename Suffix",
+        description="Optional suffix appended to the exported STL filename (e.g., cobble, v1, presupported)",
+        default="",
     )
 
 
@@ -601,6 +607,14 @@ class EXPORT_OT_base_stl_one_click(Operator):
 
         os.makedirs(export_dir, exist_ok=True)
         safe_name = bpy.path.clean_name(obj.name)
+
+        raw_suffix = props.stl_export_suffix.strip()
+        if raw_suffix:
+            clean_suffix = bpy.path.clean_name(raw_suffix).lstrip("_-")
+            if clean_suffix:
+                separator = "" if raw_suffix.startswith(("_", "-")) else "_"
+                safe_name = f"{safe_name}{separator}{clean_suffix}"
+
         stl_path = os.path.join(export_dir, f"{safe_name}.stl")
 
         try:
@@ -921,6 +935,7 @@ class VIEW3D_PT_figure_base_panel(Panel):
         box = main_col.box()
         box.label(text="3D Print Export", icon='EXPORT')
         box.prop(props, "stl_export_dir", text="Folder")
+        box.prop(props, "stl_export_suffix", text="Suffix")
         box.operator("export_mesh.base_stl_one_click", icon='FILE_3D', text="Export STL (mm)")
 
         layout.separator()
