@@ -1,7 +1,7 @@
-schema_version = "1.0.0"
+schema_version = "4.8.0"
 
 id = "figure_base_generator"
-version = "4.4.0"
+version = "4.8.0"
 name = "Figure Base Generator"
 tagline = "Fast miniature base generator with heightmap displacement, battle-damaged sci-fi debris, and 1-click STL export"
 maintainer = "AI Assistant"
