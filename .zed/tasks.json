@@ -1,0 +1,7 @@
+[
+  {
+    "label": "Build Blender Addon",
+    "command": "bash",
+    "args": ["./build_addon.sh"]
+  }
+]
