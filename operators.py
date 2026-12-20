@@ -21,78 +21,13 @@ from .geometry import (
     build_round_base,
     build_square_base,
 )
-from .debris import build_debris_bmesh
-
-THEME_POOLS = {
-    'SCIFI': (
-        'PANEL',
-        'RIDDLED_PLATE',
-        'TORN_HULL',
-        'VENT',
-        'PIPE',
-        'CABLE',
-        'IBEAM',
-        'BARREL',
-        'CRATE',
-        'HEXNUT',
-        'SHRAPNEL',
-    ),
-    'FANTASY': (
-        'COBBLESTONE',
-        'PILLAR',
-        'SKULL',
-        'FLAGSTONE',
-    ),
-    'CAVERN': (
-        'CRYSTAL',
-        'STALAGMITE',
-        'BOULDER',
-        'RUNESTONE',
-    ),
-    'VEGETATION': ('GRASS_TUFT', 'FERN', 'MUSHROOMS', 'LOG_STUMP', 'ROOTS', 'SHRUB'),
-}
-
-ALL_DEBRIS_TYPES = (
-    THEME_POOLS['SCIFI'] + THEME_POOLS['FANTASY'] + THEME_POOLS['CAVERN'] + THEME_POOLS['VEGETATION'] + THEME_POOLS['VEGETATION']
+from .themes import (
+    ITEM_LABEL_MAP as DEBRIS_LABEL_MAP,
+    UPRIGHT_PLANT_TYPES,
+    build_theme_item_bmesh as build_debris_bmesh,
+    get_theme_pool as _get_theme_pool,
+    is_smooth_shaded,
 )
-
-DEBRIS_LABEL_MAP = {
-    'PANEL': "TechPanel",
-    'RIDDLED_PLATE': "RiddledPlate",
-    'TORN_HULL': "TornHull",
-    'VENT': "VentGrate",
-    'PIPE': "Pipe",
-    'CABLE': "Cable",
-    'IBEAM': "IBeam",
-    'BARREL': "Barrel",
-    'CRATE': "Crate",
-    'HEXNUT': "HexNut",
-    'SHRAPNEL': "Shrapnel",
-    'COBBLESTONE': "Cobblestone",
-    'PILLAR': "RuinedPillar",
-    'SKULL': "Skull",
-    'FLAGSTONE': "Flagstone",
-    'CRYSTAL': "CrystalCluster",
-    'STALAGMITE': "Stalagmite",
-    'BOULDER': "Boulder",
-    'RUNESTONE': "Runestone",
-    'GRASS_TUFT': "GrassTuft",
-    'FERN': "Fern",
-    'MUSHROOMS': "MushroomCluster",
-    'LOG_STUMP': "FallenLog",
-    'ROOTS': "TreeRoots",
-    'SHRUB': "Shrub",
-    'GRASS_TUFT': "GrassTuft",
-    'FERN': "Fern",
-    'MUSHROOMS': "MushroomCluster",
-    'LOG_STUMP': "FallenLog",
-    'SHRUB': "Shrub",
-}
-
-def _get_theme_pool(theme):
-    if theme in THEME_POOLS:
-        return THEME_POOLS[theme]
-    return ALL_DEBRIS_TYPES
 
 def _clip_debris_to_base_bottom(debris_obj, base_obj, use_smooth=True):
     """
@@ -197,7 +132,7 @@ def _spawn_single_debris_piece(
     bm.to_mesh(mesh)
     bm.free()
 
-    use_smooth = debris_type not in {'CRYSTAL', 'BOULDER', 'SHRAPNEL', 'SHRUB'}
+    use_smooth = is_smooth_shaded(debris_type)
 
     debris_obj = bpy.data.objects.new(base_label, mesh)
     debris_obj["is_scifi_debris"] = True
@@ -211,7 +146,7 @@ def _spawn_single_debris_piece(
 
     up_vec = Vector((0.0, 0.0, 1.0))
     align_normal = normal.normalized()
-    if debris_type in {'GRASS_TUFT', 'MUSHROOMS', 'MUSHROOM', 'FERN', 'SHRUB'}:
+    if debris_type in UPRIGHT_PLANT_TYPES:
         # Limit maximum lean to 45 degrees from vertical so plants never lay flat on their side
         max_tilt = math.radians(45.0)
         angle_from_up = up_vec.angle(align_normal)

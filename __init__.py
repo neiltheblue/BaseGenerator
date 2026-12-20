@@ -1,27 +1,35 @@
 bl_info = {
     "name": "Figure Base Generator",
     "author": "AI Assistant",
-    "version": (4, 6),
+    "version": (4, 8),
     "blender": (4, 0, 0),
     "location": "View3D > Sidebar (N) > Base Gen",
-    "description": "Blender 4.0+ compatible miniature base generator (35mm default width, 4mm default height) with fast direct grid generation up to 400x400, live grid/vertex readout, height-matched 90-degree rounded edges or angled chamfers, Blender 4.1+ sharp edge & smooth normals, heightmap displacement with UV offset/rotation, battle-damaged Sci-Fi Debris with center clearance preview ring and one-click Scatter Multiple, binary STL export, progress indicator, Clear & Create, scene clearing, and reset defaults",
+    "description": "Blender 4.0+ compatible miniature base generator with fast direct grid generation up to 400x400, height-matched rounded/chamfered rims, recessed underside dimension stamps, heightmap displacement, modular multi-theme scatter (Sci-Fi, Fantasy, Caverns, Vegetation, Bones, Tools & Weapons), rotatable 2:1 stance clearance preview, and millimeter binary STL export",
     "category": "Add Mesh",
 }
 
 if "bpy" in locals():
     import importlib
-    from . import properties, utils, geometry, debris, operators, viewport_overlay, ui
+    from . import properties, utils, geometry, themes, operators, viewport_overlay, ui
+    from .themes import common, scifi, fantasy, cavern, vegetation, bones, weapons_tools
     importlib.reload(properties)
     importlib.reload(utils)
     importlib.reload(geometry)
-    importlib.reload(debris)
+    importlib.reload(common)
+    importlib.reload(scifi)
+    importlib.reload(fantasy)
+    importlib.reload(cavern)
+    importlib.reload(vegetation)
+    importlib.reload(bones)
+    importlib.reload(weapons_tools)
+    importlib.reload(themes)
     importlib.reload(operators)
     importlib.reload(viewport_overlay)
     importlib.reload(ui)
 else:
     import bpy
     from bpy.props import PointerProperty
-    from . import properties, utils, geometry, debris, operators, viewport_overlay, ui
+    from . import properties, utils, geometry, themes, operators, viewport_overlay, ui
 
 classes = (
     properties.BaseGenProperties,
@@ -52,4 +60,3 @@ if __name__ == "__main__":
     register()
 
 # End of file: __init__.py
-

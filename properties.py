@@ -7,6 +7,7 @@ from bpy.props import (
     StringProperty,
 )
 from bpy.types import PropertyGroup
+from .themes import THEME_ENUM_ITEMS, get_theme_enum_items
 
 def update_height_sync_radius(self, context):
     if getattr(self, "_syncing", False):
@@ -20,60 +21,9 @@ def update_height_sync_radius(self, context):
 def update_debris_theme(self, context):
     self.debris_type = 'RANDOM'
 
-SCIFI_ITEMS = [
-    ('PANEL', "Tech Panel", "Beveled hull armor plate with raised rib", 'MESH_GRID', 1),
-    ('RIDDLED_PLATE', "Bullet-Riddled Plate", "Heavy armor plate peppered with bullet craters", 'CON_TRACKTO', 2),
-    ('TORN_HULL', "Torn Hull", "Jagged sheared armor plating with exposed strut", 'MOD_DECIM', 3),
-    ('VENT', "Vent / Grate", "Framed louvered exhaust grate", 'ALIGN_JUSTIFY', 4),
-    ('PIPE', "Pipe", "Industrial conduit pipe with collar flanges", 'CURVE_NCIRCLE', 5),
-    ('CABLE', "Cable", "Segmented flexible power conduit with frayed core", 'FORCE_CURVE', 6),
-    ('IBEAM', "I-Beam", "Structural metal girder", 'MESH_CUBE', 7),
-    ('BARREL', "Barrel", "Ribbed industrial fuel drum", 'MESH_CYLINDER', 8),
-    ('CRATE', "Crate", "Chamfered cargo or battery cell", 'PACKAGE', 9),
-    ('HEXNUT', "Hex Nut", "Heavy mechanical bolt fastener", 'SEQ_CHROMA_SCOPE', 10),
-    ('SHRAPNEL', "Shrapnel", "Jagged metallic hull fragment", 'MESH_ICOSPHERE', 11),
-]
-
-FANTASY_ITEMS = [
-    ('COBBLESTONE', "Cobblestones", "Cluster of weathered beveled flagstones", 'MESH_GRID', 12),
-    ('PILLAR', "Ruined Pillar", "Fluted column stump with a sheared diagonal break", 'MESH_CYLINDER', 13),
-    ('SKULL', "Skull", "Miniature skull with recessed eye sockets and jaw", 'GHOST_ENABLED', 14),
-    ('FLAGSTONE', "Flagstone Slab", "Cracked dungeon floor slab with chipped edges", 'MESH_PLANE', 15),
-]
-
-CAVERN_ITEMS = [
-    ('CRYSTAL', "Crystal Cluster", "Cluster of faceted hexagonal quartz spires", 'PMARKER_ACT', 16),
-    ('STALAGMITE', "Stalagmite", "Tapered, ribbed cavern mineral spire", 'CONE', 17),
-    ('BOULDER', "Jagged Boulder", "Faceted rock outcrop with fracture planes", 'MESH_ICOSPHERE', 18),
-    ('RUNESTONE', "Runestone", "Weathered monolith slab with carved rune groove", 'MESH_CUBE', 19),
-]
-
-VEGETATION_ITEMS = [
-    ('GRASS_TUFT', "Grass Tuft", "Cluster of thick, outward-arching grass blades for 3D printing", 'OUTLINER_OB_HAIR', 20),
-    ('FERN', "Fern Cluster", "Rosette of broad, arched botanical fronds", 'OUTLINER_OB_CURVES', 21),
-    ('MUSHROOMS', "Mushroom Cluster", "Cluster of woodland toadstools with curved stems and caps", 'META_CAPSULE', 22),
-    ('LOG_STUMP', "Fallen Log / Stump", "Bark-textured rotting log segment with broken splinters", 'MESH_CYLINDER', 23),
-    ('ROOTS', "Twisted Roots", "Gnarled creeping tree roots and forest vines", 'FORCE_CURVE', 24),
-]
-
-_ENUM_ITEMS_CACHE = []
-
 def get_debris_type_items(self, context):
-    global _ENUM_ITEMS_CACHE
-    base_item = [('RANDOM', "Random (Mixed)", "Pick a random piece from the selected theme", 'QUESTION', 0)]
     theme = getattr(self, "debris_theme", 'SCIFI')
-    if theme == 'SCIFI':
-        res = base_item + SCIFI_ITEMS
-    elif theme == 'FANTASY':
-        res = base_item + FANTASY_ITEMS
-    elif theme == 'CAVERN':
-        res = base_item + CAVERN_ITEMS
-    elif theme == 'VEGETATION':
-        res = base_item + VEGETATION_ITEMS
-    else:
-        res = base_item + SCIFI_ITEMS + FANTASY_ITEMS + CAVERN_ITEMS + VEGETATION_ITEMS
-    _ENUM_ITEMS_CACHE = list(res)
-    return _ENUM_ITEMS_CACHE
+    return get_theme_enum_items(theme)
 
 class BaseGenProperties(PropertyGroup):
     is_generating: BoolProperty(
@@ -250,13 +200,7 @@ class BaseGenProperties(PropertyGroup):
     debris_theme: EnumProperty(
         name="Theme",
         description="Select the terrain/scatter theme",
-        items=[
-            ('SCIFI', "Sci-Fi Wreckage", "Industrial armor plates, pipes, barrels, cables, and shrapnel"),
-            ('FANTASY', "Fantasy Dungeon", "Cobblestones, ruined pillars, skulls, and cracked flagstones"),
-            ('CAVERN', "Caverns & Crystals", "Crystal clusters, stalagmites, jagged boulders, and runestones"),
-            ('VEGETATION', "Vegetation & Flora", "Grass tufts, fern clusters, mushrooms, fallen logs, and twisted roots"),
-            ('ALL', "All Themes (Mixed)", "Combine pieces from all themes"),
-        ],
+        items=THEME_ENUM_ITEMS,
         default='SCIFI',
         update=update_debris_theme,
     )
