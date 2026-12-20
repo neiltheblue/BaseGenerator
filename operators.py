@@ -209,8 +209,23 @@ def _spawn_single_debris_piece(
     debris_obj.parent = base_obj
     debris_obj.matrix_parent_inverse = base_obj.matrix_world.inverted()
 
-    debris_obj.location = loc - (normal.normalized() * 0.00008)
-    rot_quat = Vector((0.0, 0.0, 1.0)).rotation_difference(normal.normalized())
+    up_vec = Vector((0.0, 0.0, 1.0))
+    align_normal = normal.normalized()
+    if debris_type in {'GRASS_TUFT', 'MUSHROOMS', 'MUSHROOM', 'FERN', 'SHRUB'}:
+        # Limit maximum lean to 45 degrees from vertical so plants never lay flat on their side
+        max_tilt = math.radians(45.0)
+        angle_from_up = up_vec.angle(align_normal)
+        if angle_from_up > max_tilt:
+            align_normal = up_vec.slerp(align_normal, max_tilt / angle_from_up).normalized()
+        # Add a gentle natural sway up to ~18 degrees
+        sway_quat = Euler((random.uniform(-0.22, 0.22), random.uniform(-0.22, 0.22), 0.0), 'XYZ').to_quaternion()
+        align_normal = (sway_quat @ align_normal).normalized()
+        angle_after_sway = up_vec.angle(align_normal)
+        if angle_after_sway > max_tilt:
+            align_normal = up_vec.slerp(align_normal, max_tilt / angle_after_sway).normalized()
+
+    debris_obj.location = loc - (align_normal * 0.00008)
+    rot_quat = up_vec.rotation_difference(align_normal)
     yaw_quat = Euler((0.0, 0.0, random.uniform(0.0, 2.0 * math.pi)), 'XYZ').to_quaternion()
     debris_obj.rotation_mode = 'XYZ'
     debris_obj.rotation_euler = (rot_quat @ yaw_quat).to_euler('XYZ')
@@ -219,6 +234,100 @@ def _spawn_single_debris_piece(
     _clip_debris_to_base_bottom(debris_obj, base_obj, use_smooth=use_smooth)
 
     return debris_obj, loc
+
+def _create_bottom_dimension_stamp(context, base_obj, props):
+    """
+    Creates a recessed (inward-extruded) 3D text mesh on the underside (z = 0)
+    of `base_obj` displaying its millimeter dimensions (e.g. Ø35x4mm or 35x35x4mm).
+    Because it recesses upward into the base (+Z), the bottom remains 100% flat
+    for 3D printing while being included automatically in binary STL exports.
+    """
+    if not getattr(props, "stamp_dimensions", False):
+        return None
+
+    size_str = f"{props.size_mm:g}"
+    height_str = f"{props.height_mm:g}"
+    if props.shape == 'ROUND':
+        label_text = f"Ø{size_str}×{height_str}mm"
+    else:
+        label_text = f"{size_str}×{size_str}×{height_str}mm"
+
+    recess_depth = min(props.stamp_depth_mm * 0.001, (props.height_mm * 0.001) * 0.45)
+    if recess_depth <= 0.00005:
+        return None
+
+    font_curve = bpy.data.curves.new(name="BaseDimTextCurve", type='FONT')
+    font_curve.body = label_text
+    font_curve.align_x = 'CENTER'
+    font_curve.align_y = 'CENTER'
+    font_curve.extrude = recess_depth * 0.5
+    font_curve.bevel_depth = 0.0
+    font_curve.resolution_u = 4
+
+    # Scale text width to fit comfortably inside ~58% of the base footprint
+    target_width = (props.size_mm * 0.001) * 0.58
+    font_curve.size = 0.004
+
+    temp_font_obj = bpy.data.objects.new("BaseDimTextTemp", font_curve)
+    context.collection.objects.link(temp_font_obj)
+    context.view_layer.update()
+
+    raw_width = max(temp_font_obj.dimensions.x, 1e-5)
+    scale_ratio = target_width / raw_width
+    # Cap text height so short strings (like Ø10x4mm) don't grow oversized
+    max_text_size = (props.size_mm * 0.001) * 0.22
+    font_curve.size = min(font_curve.size * scale_ratio, max_text_size)
+    context.view_layer.update()
+
+    depsgraph = context.evaluated_depsgraph_get()
+    eval_font = temp_font_obj.evaluated_get(depsgraph)
+    mesh = bpy.data.meshes.new_from_object(eval_font)
+    mesh.name = f"DimStamp_{size_str}x{height_str}mm"
+
+    bpy.data.objects.remove(temp_font_obj, do_unlink=True)
+    bpy.data.curves.remove(font_curve)
+
+    bm = bmesh.new()
+    try:
+        bm.from_mesh(mesh)
+        if not bm.verts:
+            bm.free()
+            bpy.data.meshes.remove(mesh)
+            return None
+
+        # Mirror X so text reads left-to-right when viewing the underside of the base
+        for v in bm.verts:
+            v.co.x = -v.co.x
+
+        zs = [v.co.z for v in bm.verts]
+        min_z, max_z = min(zs), max(zs)
+        cur_h = max(max_z - min_z, 1e-6)
+        z_scale = recess_depth / cur_h
+        for v in bm.verts:
+            v.co.z = (v.co.z - min_z) * z_scale
+
+        # Flip face normals inward so the recessed cavity renders & slices cleanly
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+        for f in bm.faces:
+            f.smooth = False
+
+        bm.normal_update()
+        bm.to_mesh(mesh)
+    finally:
+        bm.free()
+
+    stamp_obj = bpy.data.objects.new(mesh.name, mesh)
+    stamp_obj["is_base_dim_stamp"] = True
+    if base_obj.users_collection:
+        base_obj.users_collection[0].objects.link(stamp_obj)
+    else:
+        context.collection.objects.link(stamp_obj)
+
+    stamp_obj.parent = base_obj
+    stamp_obj.matrix_parent_inverse = base_obj.matrix_world.inverted()
+    stamp_obj.location = Vector((0.0, 0.0, -0.00001))
+    return stamp_obj
 
 class SCENE_OT_clear_base_scene(Operator):
     """Delete all objects in the scene and purge unused meshes"""
@@ -532,7 +641,7 @@ class MESH_OT_generate_figure_base(Operator):
 
                 use_direct_grid = self._has_valid_image
                 if props.shape == 'ROUND':
-                    circle_segs = max(128, min(360, self._grid_divisions)) if use_direct_grid else 64
+                    circle_segs = max(128, min(360, self._grid_divisions))
                     self._top_span, self._top_ring = build_round_base(
                         bm=self._bm,
                         size=self._size,
@@ -581,15 +690,11 @@ class MESH_OT_generate_figure_base(Operator):
             elif self._stage == 2:
                 bmesh.ops.recalc_face_normals(self._bm, faces=self._bm.faces)
 
-                if props.smooth_base:
-                    for f in self._bm.faces:
-                        f.smooth = True
-                    for e in self._bm.edges:
-                        if all(abs(v.co.z) < 1e-6 for v in e.verts):
-                            e.smooth = False
-                else:
-                    for f in self._bm.faces:
-                        f.smooth = False
+                for f in self._bm.faces:
+                    f.smooth = True
+                for e in self._bm.edges:
+                    if all(abs(v.co.z) < 1e-6 for v in e.verts):
+                        e.smooth = False
 
                 uv_layer = self._bm.loops.layers.uv.new("UVMap")
                 uv_span = max(0.0005, self._top_span)
@@ -616,7 +721,7 @@ class MESH_OT_generate_figure_base(Operator):
                 self._bm.free()
                 self._bm = None
 
-                apply_blender4_smooth_shading(self._mesh, props.smooth_base, angle_deg=60.0)
+                apply_blender4_smooth_shading(self._mesh, True, angle_deg=60.0)
 
                 vgroup = self._obj.vertex_groups.new(name="Top_Surface")
                 top_radius_limit = (self._top_span / 2.0) - 0.00005
@@ -654,7 +759,7 @@ class MESH_OT_generate_figure_base(Operator):
                             disp.mid_level = 0.5
                             disp.strength = props.texture_strength * 0.001
 
-                            if props.smooth_base and props.smooth_iterations > 0:
+                            if props.smooth_heightmap and props.smooth_iterations > 0:
                                 smooth_mod = self._obj.modifiers.new(name="Surface_Smooth", type='SMOOTH')
                                 smooth_mod.factor = 0.5
                                 smooth_mod.iterations = props.smooth_iterations
@@ -662,6 +767,7 @@ class MESH_OT_generate_figure_base(Operator):
                         except Exception as e:
                             self.report({'ERROR'}, f"Failed to load image: {e}")
 
+                _create_bottom_dimension_stamp(context, self._obj, props)
                 frame_object_in_viewport(context, self._obj, self._size, self._height, padding_factor=1.6)
                 self._cleanup_modal(context)
                 return {'FINISHED'}

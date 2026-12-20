@@ -161,9 +161,23 @@ class BaseGenProperties(PropertyGroup):
         max=64,
     )
 
-    smooth_base: BoolProperty(
-        name="Smooth Base",
-        description="Apply smooth shading to the rim/top (keeping the bottom edge crisp) and soften heightmap displacement peaks",
+    stamp_dimensions: BoolProperty(
+        name="Stamp Dimensions on Bottom",
+        description="Recess the base diameter/width and height onto the underside for 3D printing reference (stays flush with print bed)",
+        default=False,
+    )
+
+    stamp_depth_mm: FloatProperty(
+        name="Stamp Depth (mm)",
+        description="Inward recess depth of the bottom dimension stamp in millimeters",
+        default=0.35,
+        min=0.1,
+        max=1.5,
+    )
+
+    smooth_heightmap: BoolProperty(
+        name="Smooth Heightmap",
+        description="Soften sharp peaks and jagged artifacts in the displaced heightmap image",
         default=True,
     )
 
