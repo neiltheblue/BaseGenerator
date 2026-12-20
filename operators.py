@@ -49,10 +49,11 @@ THEME_POOLS = {
         'BOULDER',
         'RUNESTONE',
     ),
+    'VEGETATION': ('GRASS_TUFT', 'FERN', 'MUSHROOMS', 'LOG_STUMP', 'ROOTS', 'SHRUB'),
 }
 
 ALL_DEBRIS_TYPES = (
-    THEME_POOLS['SCIFI'] + THEME_POOLS['FANTASY'] + THEME_POOLS['CAVERN']
+    THEME_POOLS['SCIFI'] + THEME_POOLS['FANTASY'] + THEME_POOLS['CAVERN'] + THEME_POOLS['VEGETATION'] + THEME_POOLS['VEGETATION']
 )
 
 DEBRIS_LABEL_MAP = {
@@ -75,6 +76,17 @@ DEBRIS_LABEL_MAP = {
     'STALAGMITE': "Stalagmite",
     'BOULDER': "Boulder",
     'RUNESTONE': "Runestone",
+    'GRASS_TUFT': "GrassTuft",
+    'FERN': "Fern",
+    'MUSHROOMS': "MushroomCluster",
+    'LOG_STUMP': "FallenLog",
+    'ROOTS': "TreeRoots",
+    'SHRUB': "Shrub",
+    'GRASS_TUFT': "GrassTuft",
+    'FERN': "Fern",
+    'MUSHROOMS': "MushroomCluster",
+    'LOG_STUMP': "FallenLog",
+    'SHRUB': "Shrub",
 }
 
 def _get_theme_pool(theme):
@@ -102,13 +114,11 @@ def _clip_debris_to_base_bottom(debris_obj, base_obj, use_smooth=True):
         if not bm.verts:
             return
 
-        # Transform vertices into base_obj's local space where bottom sits at z = 0
         bmesh.ops.transform(bm, matrix=to_base_local, verts=bm.verts)
 
         min_z = min(v.co.z for v in bm.verts)
         max_z = max(v.co.z for v in bm.verts)
 
-        # If the entire piece somehow spawned below z = 0, lift it flush onto z = 0
         if max_z <= 1e-6:
             bmesh.ops.translate(bm, vec=(0.0, 0.0, -min_z), verts=bm.verts)
         elif min_z < -1e-6:
@@ -127,20 +137,17 @@ def _clip_debris_to_base_bottom(debris_obj, base_obj, use_smooth=True):
             if cut_edges:
                 bmesh.ops.holes_fill(bm, edges=cut_edges, sides=0)
 
-            # Clamp any floating-point residual just below 0.0
             for v in bm.verts:
                 if v.co.z < 0.0:
                     v.co.z = 0.0
 
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         for f in bm.faces:
-            # Keep flat bottom cap crisp while preserving smooth/faceted style above
             if all(abs(v.co.z) < 1e-6 for v in f.verts):
                 f.smooth = False
             else:
                 f.smooth = use_smooth
 
-        # Transform back to debris_obj's own local space
         bmesh.ops.transform(bm, matrix=to_debris_local, verts=bm.verts)
         bm.normal_update()
         bm.to_mesh(mesh)
@@ -159,8 +166,6 @@ def _spawn_single_debris_piece(
     min_spacing=0.0,
     clearance_ratio=0.0,
     clearance_shape='OVAL',
-    clearance_x=0.65,
-    clearance_y=0.32,
     clearance_rot_deg=0.0,
     theme='SCIFI',
 ):
@@ -172,8 +177,6 @@ def _spawn_single_debris_piece(
         base_obj,
         clearance_ratio=clearance_ratio,
         clearance_shape=clearance_shape,
-        clearance_x=clearance_x,
-        clearance_y=clearance_y,
         clearance_rot_deg=clearance_rot_deg,
     )
     if existing_locs and min_spacing > 0.0:
@@ -185,8 +188,6 @@ def _spawn_single_debris_piece(
                 base_obj,
                 clearance_ratio=clearance_ratio,
                 clearance_shape=clearance_shape,
-                clearance_x=clearance_x,
-                clearance_y=clearance_y,
                 clearance_rot_deg=clearance_rot_deg,
             )
 
@@ -196,7 +197,7 @@ def _spawn_single_debris_piece(
     bm.to_mesh(mesh)
     bm.free()
 
-    use_smooth = debris_type not in {'CRYSTAL', 'BOULDER', 'SHRAPNEL'}
+    use_smooth = debris_type not in {'CRYSTAL', 'BOULDER', 'SHRAPNEL', 'SHRUB'}
 
     debris_obj = bpy.data.objects.new(base_label, mesh)
     debris_obj["is_scifi_debris"] = True
@@ -214,7 +215,6 @@ def _spawn_single_debris_piece(
     debris_obj.rotation_mode = 'XYZ'
     debris_obj.rotation_euler = (rot_quat @ yaw_quat).to_euler('XYZ')
 
-    # Ensure matrices are up to date, then slice off anything protruding below the base bottom
     context.view_layer.update()
     _clip_debris_to_base_bottom(debris_obj, base_obj, use_smooth=use_smooth)
 
@@ -273,8 +273,6 @@ class MESH_OT_add_scifi_debris(Operator):
             min_spacing=min_spacing,
             clearance_ratio=props.debris_center_clearance / 100.0,
             clearance_shape=props.clearance_shape,
-            clearance_x=props.debris_clearance_x / 100.0,
-            clearance_y=props.debris_clearance_y / 100.0,
             clearance_rot_deg=props.debris_clearance_rot,
             theme=props.debris_theme,
         )
@@ -307,8 +305,6 @@ class MESH_OT_scatter_scifi_debris(Operator):
         ]
         min_spacing = 0.0045 * props.debris_scale
         clearance_ratio = props.debris_center_clearance / 100.0
-        clearance_x = props.debris_clearance_x / 100.0
-        clearance_y = props.debris_clearance_y / 100.0
 
         count = props.debris_scatter_count
         pool = list(_get_theme_pool(props.debris_theme))
@@ -334,8 +330,6 @@ class MESH_OT_scatter_scifi_debris(Operator):
                 min_spacing=min_spacing,
                 clearance_ratio=clearance_ratio,
                 clearance_shape=props.clearance_shape,
-                clearance_x=clearance_x,
-                clearance_y=clearance_y,
                 clearance_rot_deg=props.debris_clearance_rot,
                 theme=props.debris_theme,
             )

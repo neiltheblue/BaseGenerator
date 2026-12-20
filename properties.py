@@ -18,7 +18,6 @@ def update_height_sync_radius(self, context):
         self._syncing = False
 
 def update_debris_theme(self, context):
-    # Reset part selection to RANDOM whenever the theme changes so the enum index stays valid
     self.debris_type = 'RANDOM'
 
 SCIFI_ITEMS = [
@@ -49,16 +48,32 @@ CAVERN_ITEMS = [
     ('RUNESTONE', "Runestone", "Weathered monolith slab with carved rune groove", 'MESH_CUBE', 19),
 ]
 
+VEGETATION_ITEMS = [
+    ('GRASS_TUFT', "Grass Tuft", "Cluster of thick, outward-arching grass blades for 3D printing", 'OUTLINER_OB_HAIR', 20),
+    ('FERN', "Fern Cluster", "Rosette of broad, arched botanical fronds", 'OUTLINER_OB_CURVES', 21),
+    ('MUSHROOMS', "Mushroom Cluster", "Cluster of woodland toadstools with curved stems and caps", 'META_CAPSULE', 22),
+    ('LOG_STUMP', "Fallen Log / Stump", "Bark-textured rotting log segment with broken splinters", 'MESH_CYLINDER', 23),
+    ('ROOTS', "Twisted Roots", "Gnarled creeping tree roots and forest vines", 'FORCE_CURVE', 24),
+]
+
+_ENUM_ITEMS_CACHE = []
+
 def get_debris_type_items(self, context):
+    global _ENUM_ITEMS_CACHE
     base_item = [('RANDOM', "Random (Mixed)", "Pick a random piece from the selected theme", 'QUESTION', 0)]
     theme = getattr(self, "debris_theme", 'SCIFI')
     if theme == 'SCIFI':
-        return base_item + SCIFI_ITEMS
+        res = base_item + SCIFI_ITEMS
     elif theme == 'FANTASY':
-        return base_item + FANTASY_ITEMS
+        res = base_item + FANTASY_ITEMS
     elif theme == 'CAVERN':
-        return base_item + CAVERN_ITEMS
-    return base_item + SCIFI_ITEMS + FANTASY_ITEMS + CAVERN_ITEMS
+        res = base_item + CAVERN_ITEMS
+    elif theme == 'VEGETATION':
+        res = base_item + VEGETATION_ITEMS
+    else:
+        res = base_item + SCIFI_ITEMS + FANTASY_ITEMS + CAVERN_ITEMS + VEGETATION_ITEMS
+    _ENUM_ITEMS_CACHE = list(res)
+    return _ENUM_ITEMS_CACHE
 
 class BaseGenProperties(PropertyGroup):
     is_generating: BoolProperty(
@@ -225,7 +240,8 @@ class BaseGenProperties(PropertyGroup):
             ('SCIFI', "Sci-Fi Wreckage", "Industrial armor plates, pipes, barrels, cables, and shrapnel"),
             ('FANTASY', "Fantasy Dungeon", "Cobblestones, ruined pillars, skulls, and cracked flagstones"),
             ('CAVERN', "Caverns & Crystals", "Crystal clusters, stalagmites, jagged boulders, and runestones"),
-            ('ALL', "All Themes (Mixed)", "Combine pieces from Sci-Fi, Fantasy, and Caverns"),
+            ('VEGETATION', "Vegetation & Flora", "Grass tufts, fern clusters, mushrooms, fallen logs, and twisted roots"),
+            ('ALL', "All Themes (Mixed)", "Combine pieces from all themes"),
         ],
         default='SCIFI',
         update=update_debris_theme,
@@ -261,18 +277,36 @@ class BaseGenProperties(PropertyGroup):
         max=25,
     )
 
+    clearance_shape: EnumProperty(
+        name="Clearance Shape",
+        description="Shape of the miniature's standing footprint kept clear of debris",
+        items=[
+            ('OVAL', "Oval (2:1 Two-Foot Stance)", "2:1 elliptical footprint ideal for two-footed miniature poses"),
+            ('AUTO', "Circle / Square (Match Base)", "Uniform radial or square clearance matching the base shape"),
+        ],
+        default='OVAL',
+    )
+
     debris_center_clearance: FloatProperty(
         name="Center Clearance",
-        description="Percentage of the base center kept clear so the miniature's feet can stand flat",
-        default=40.0,
+        description="Size of the center standing footprint kept clear of debris (2:1 length-to-width ratio in Oval mode)",
+        default=60.0,
         min=0.0,
-        max=80.0,
+        max=95.0,
         subtype='PERCENTAGE',
     )
 
+    debris_clearance_rot: FloatProperty(
+        name="Stance Angle (°)",
+        description="Rotate the 2:1 oval stance footprint to match dynamic or angled poses",
+        default=0.0,
+        min=-180.0,
+        max=180.0,
+    )
+
     show_clearance_ring: BoolProperty(
-        name="Show Clearance Ring",
-        description="Display a visual preview ring in the 3D Viewport showing the center clearance zone",
+        name="Show Clearance Zone",
+        description="Display a visual preview outline in the 3D Viewport showing the center clearance zone",
         default=True,
     )
 
