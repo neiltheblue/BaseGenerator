@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Build add-on zip package
         run: |
@@ -23,16 +23,14 @@ jobs:
       - name: Verify zip contents
         run: unzip -l figure_base_generator.zip
 
-      - name: Create GitHub Release (on tag push)
+      - name: Create or Update GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: figure_base_generator.zip
-          generate_release_notes: true
-
-      - name: Upload Build Artifact (on manual run)
-        if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v4
-        with:
-          name: figure_base_generator
-          path: figure_base_generator.zip
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG_NAME="${GITHUB_REF_NAME}"
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" figure_base_generator.zip --clobber
+          else
+            gh release create "$TAG_NAME" figure_base_generator.zip --title "$TAG_NAME" --generate-notes
+          fi
