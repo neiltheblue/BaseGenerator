@@ -1,5 +1,5 @@
 import bmesh
-from . import common, scifi, fantasy, cavern, vegetation, bones, weapons_tools
+from . import common, scifi, fantasy, cavern, vegetation, bones, weapons_tools, war_debris, magical
 from .common import apply_battle_damage
 
 THEME_MODULES = (
@@ -9,6 +9,8 @@ THEME_MODULES = (
     vegetation,
     bones,
     weapons_tools,
+    war_debris,
+    magical,
 )
 
 THEME_ENUM_ITEMS = [

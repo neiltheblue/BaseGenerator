@@ -11,7 +11,7 @@ bl_info = {
 if "bpy" in locals():
     import importlib
     from . import properties, utils, geometry, themes, operators, viewport_overlay, ui
-    from .themes import common, scifi, fantasy, cavern, vegetation, bones, weapons_tools
+    from .themes import common, scifi, fantasy, cavern, vegetation, bones, weapons_tools, war_debris, magical
     importlib.reload(properties)
     importlib.reload(utils)
     importlib.reload(geometry)
@@ -22,6 +22,8 @@ if "bpy" in locals():
     importlib.reload(vegetation)
     importlib.reload(bones)
     importlib.reload(weapons_tools)
+    importlib.reload(war_debris)
+    importlib.reload(magical)
     importlib.reload(themes)
     importlib.reload(operators)
     importlib.reload(viewport_overlay)
