@@ -86,7 +86,13 @@ def find_target_base(context):
     mesh_objs = [o for o in context.scene.objects if o.type == 'MESH']
     return mesh_objs[0] if mesh_objs else None
 
-def get_base_surface_point(context, base_obj, clearance_ratio=0.0):
+def get_base_surface_point(
+    context,
+    base_obj,
+    clearance_ratio=0.0,
+    clearance_shape='OVAL',
+    clearance_rot_deg=0.0,
+):
     depsgraph = context.evaluated_depsgraph_get()
     eval_obj = base_obj.evaluated_get(depsgraph)
     world_mat = base_obj.matrix_world
@@ -105,25 +111,49 @@ def get_base_surface_point(context, base_obj, clearance_ratio=0.0):
     cy = (min_y + max_y) * 0.5
     rx = max(0.001, (max_x - min_x) * 0.34)
     ry = max(0.001, (max_y - min_y) * 0.34)
+    uniform_r = min(rx, ry)
     is_round = base_obj.get("base_shape", "ROUND") == "ROUND"
 
-    min_ratio = max(0.0, min(0.85, clearance_ratio))
+    min_ratio = max(0.0, min(1.0, clearance_ratio))
     min_sq = min_ratio * min_ratio
 
-    for _ in range(30):
+    # True metric 2:1 length-to-width ellipse in world meters
+    semi_major = uniform_r * min_ratio
+    semi_minor = semi_major * 0.5
+    rot_rad = math.radians(clearance_rot_deg)
+    cos_r = math.cos(-rot_rad)
+    sin_r = math.sin(-rot_rad)
+
+    if clearance_shape != 'OVAL' and min_ratio >= 0.999:
+        return Vector((cx + rx * 0.98, cy, max_z)), Vector((0.0, 0.0, 1.0))
+
+    for _ in range(45):
         if is_round:
             angle = random.uniform(0.0, 2.0 * math.pi)
-            rad = math.sqrt(random.uniform(min_sq, 1.0))
-            px = cx + math.cos(angle) * rx * rad
-            py = cy + math.sin(angle) * ry * rad
+            if clearance_shape == 'OVAL':
+                rad = math.sqrt(random.uniform(0.0, 1.0))
+            else:
+                rad = math.sqrt(random.uniform(min_sq, 1.0))
+            nx = math.cos(angle) * rad
+            ny = math.sin(angle) * rad
         else:
-            while True:
-                nx = random.uniform(-1.0, 1.0)
-                ny = random.uniform(-1.0, 1.0)
-                if max(abs(nx), abs(ny)) >= min_ratio:
-                    break
-            px = cx + nx * rx
-            py = cy + ny * ry
+            nx = random.uniform(-1.0, 1.0)
+            ny = random.uniform(-1.0, 1.0)
+            if clearance_shape != 'OVAL' and max(abs(nx), abs(ny)) < min_ratio:
+                continue
+
+        dx = nx * rx
+        dy = ny * ry
+
+        if clearance_shape == 'OVAL' and semi_major > 1e-5:
+            # Rotate metric world offset into the oval's local frame
+            lx = dx * cos_r - dy * sin_r
+            ly = dx * sin_r + dy * cos_r
+            if ((lx / semi_major) ** 2 + (ly / semi_minor) ** 2) < 1.0:
+                continue
+
+        px = cx + dx
+        py = cy + dy
 
         ray_origin_world = Vector((px, py, max_z + 0.02))
         ray_target_world = Vector((px, py, min_z - 0.02))
@@ -138,8 +168,9 @@ def get_base_surface_point(context, base_obj, clearance_ratio=0.0):
             if world_loc.z >= min_z - 0.001:
                 return world_loc, world_normal
 
-    fallback_x = cx + rx * max(min_ratio, 0.5)
-    return Vector((fallback_x, cy, max_z)), Vector((0.0, 0.0, 1.0))
+    fallback_offset = max(semi_minor, uniform_r * 0.5) if clearance_shape == 'OVAL' else max(uniform_r * min_ratio, uniform_r * 0.5)
+    fallback_y = cy + min(ry * 0.95, fallback_offset)
+    return Vector((cx, fallback_y, max_z)), Vector((0.0, 0.0, 1.0))
 
 def write_evaluated_binary_stl(context, base_obj, filepath, scale_factor=1000.0):
     """
@@ -206,3 +237,4 @@ def write_evaluated_binary_stl(context, base_obj, filepath, scale_factor=1000.0)
     finally:
         bm.free()
 
+# End of file: utils.py

@@ -2,6 +2,6 @@
   {
     "label": "Build Blender Addon",
     "command": "bash",
-    "args": ["./build_addon.sh"]
+    "args": ["./update_and_reload.sh"]
   }
 ]

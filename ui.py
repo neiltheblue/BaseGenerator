@@ -1,5 +1,6 @@
 from bpy.types import Panel
 from .utils import get_grid_stats
+from .viewport_overlay import mark_base_panel_drawn
 
 class VIEW3D_PT_figure_base_panel(Panel):
     """Creates a Panel in the 3D Viewport Sidebar"""
@@ -10,6 +11,7 @@ class VIEW3D_PT_figure_base_panel(Panel):
     bl_category = 'Base Gen'
 
     def draw(self, context):
+        mark_base_panel_drawn(context)
         layout = self.layout
         props = context.scene.base_gen_props
 
@@ -31,9 +33,11 @@ class VIEW3D_PT_figure_base_panel(Panel):
             box.prop(props, "round_segments")
 
         box.separator()
-        box.prop(props, "smooth_base")
-        if props.smooth_base:
-            box.prop(props, "smooth_iterations")
+        box.prop(props, "stamp_dimensions")
+        if props.stamp_dimensions:
+            box.prop(props, "stamp_depth_mm")
+
+
 
         box = main_col.box()
         box.label(text="Image Texture", icon='IMAGE_DATA')
@@ -50,6 +54,13 @@ class VIEW3D_PT_figure_base_panel(Panel):
         detail_row.prop(props, "resolution")
         detail_row.label(text=f"{divs}×{divs} (~{approx_verts:,} v)")
 
+        box.separator()
+        smooth_col = box.column(align=True)
+        smooth_col.enabled = bool(props.texture_image_path.strip())
+        smooth_col.prop(props, "smooth_heightmap")
+        if props.smooth_heightmap:
+            smooth_col.prop(props, "smooth_iterations")
+
         box = main_col.box()
         box.label(text="Terrain & Debris Scatter", icon='MOD_EXPLODE')
         col = box.column(align=True)
@@ -60,10 +71,16 @@ class VIEW3D_PT_figure_base_panel(Panel):
         col.prop(props, "debris_scale")
         col.prop(props, "debris_damage", slider=True)
 
-        clear_row = col.row(align=True)
-        clear_row.prop(props, "debris_center_clearance", slider=True)
+        box.separator()
+        clear_header = box.row(align=True)
+        clear_header.prop(props, "clearance_shape", text="")
         eye_icon = 'HIDE_OFF' if props.show_clearance_ring else 'HIDE_ON'
-        clear_row.prop(props, "show_clearance_ring", text="", icon=eye_icon, toggle=True)
+        clear_header.prop(props, "show_clearance_ring", text="", icon=eye_icon, toggle=True)
+
+        clear_col = box.column(align=True)
+        clear_col.prop(props, "debris_center_clearance", slider=True)
+        if props.clearance_shape == 'OVAL':
+            clear_col.prop(props, "debris_clearance_rot")
 
         row = box.row(align=True)
         row.operator("mesh.add_scifi_debris", text="Add Single", icon='ADD')
