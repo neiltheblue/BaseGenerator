@@ -32,12 +32,17 @@ jobs:
         run: |
           mkdir -p ~/blender
           PROTO="https://"
-          HOST="download.blender.org"
-          REL_PATH="release/Blender${BLENDER_MAJOR_MINOR}"
+          PRIMARY_HOST="download.blender.org/release"
+          MIRROR_HOST="mirrors.ocf.berkeley.edu/blender/release"
+          REL_PATH="Blender${BLENDER_MAJOR_MINOR}"
           FILE_NAME="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
-          FULL_URL="${PROTO}${HOST}/${REL_PATH}/${FILE_NAME}"
-          echo "Downloading ${FULL_URL}"
-          curl -fSL --retry 3 "${FULL_URL}" -o /tmp/blender.tar.xz
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+          if ! curl -fSL -A "$UA" --retry 3 "${PROTO}${PRIMARY_HOST}/${REL_PATH}/${FILE_NAME}" -o /tmp/blender.tar.xz; then
+            echo "Primary CDN blocked or failed, trying official mirror..."
+            curl -fSL -A "$UA" --retry 3 "${PROTO}${MIRROR_HOST}/${REL_PATH}/${FILE_NAME}" -o /tmp/blender.tar.xz
+          fi
+
           tar -xJf /tmp/blender.tar.xz -C ~/blender --strip-components=1
           rm -f /tmp/blender.tar.xz
 
