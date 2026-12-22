@@ -1,9 +1,9 @@
 schema_version = "4.8.0"
 
 id = "figure_base_generator"
-version = "4.8.3"
+version = "4.8.4"
 name = "Figure Base Generator"
-tagline = "Fast miniature base generator with heightmap displacement, battle-damaged sci-fi debris, and 1-click STL export"
+tagline = "Create 3D-printable figure bases with textures & terrain"
 maintainer = "AI Assistant"
 type = "add-on"
 
